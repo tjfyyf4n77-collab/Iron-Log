@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <meta name="apple-mobile-web-app-title" content="Iron Log"/>
+  <meta name="theme-color" content="#0a0a14"/>
+  <link rel="apple-touch-icon" href="icon.png"/>
+  <link rel="manifest" href="manifest.json"/>
+  <title>Iron Log</title>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    html,body,#root{height:100%;background:#0a0a14}
+    body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.3/babel.min.js"></script>
+<script type="text/babel">
+const { useState, useEffect, useCallback } = React;
+
+const SESSIONS = {
+  D1:{ label:"PUSH A",      day:"Day 1", color:"#E94560", exercises:[
+    {pair:"A1",name:"Barbell Bench Press",               sets:4,reps:"8–12", startKg:"60",  e1rm:"140"},
+    {pair:"A2",name:"Cable Lateral Raise",               sets:4,reps:"15–20",startKg:"5e",  e1rm:"20"},
+    {pair:"B1",name:"Incline DB Press",                  sets:4,reps:"10–15",startKg:"22e", e1rm:"54e"},
+    {pair:"B2",name:"DB Lateral Raise",                  sets:4,reps:"15–20",startKg:"8e",  e1rm:"27e"},
+    {pair:"C1",name:"Chest Dip (weighted)",              sets:3,reps:"10–15",startKg:"BW",  e1rm:"BW+45"},
+    {pair:"C2",name:"Overhead Tricep Extension (EZ bar)",sets:3,reps:"12–15",startKg:"25",  e1rm:"68"},
+    {pair:"D1",name:"Cable Fly (low to high)",           sets:3,reps:"15–20",startKg:"10e", e1rm:"30e"},
+    {pair:"D2",name:"Tricep Pushdown (rope)",            sets:3,reps:"12–15",startKg:"15",  e1rm:"45"},
+    {pair:"E1",name:"Cable Lateral Raise (partials)",    sets:3,reps:"15–20",startKg:"5e",  e1rm:"20"},
+  ]},
+  D2:{ label:"PULL A",      day:"Day 2", color:"#3A86FF", exercises:[
+    {pair:"A1",name:"Weighted Pull-Up",              sets:4,reps:"8–12", startKg:"BW", e1rm:"BW+35"},
+    {pair:"A2",name:"Barbell Curl",                  sets:4,reps:"10–15",startKg:"30", e1rm:"83"},
+    {pair:"B1",name:"Barbell Row",                   sets:4,reps:"8–12", startKg:"60", e1rm:"140"},
+    {pair:"B2",name:"Hammer Curl",                   sets:4,reps:"12–15",startKg:"14e",e1rm:"39e"},
+    {pair:"C1",name:"Seated Cable Row (narrow grip)",sets:4,reps:"10–15",startKg:"50", e1rm:"128"},
+    {pair:"C2",name:"Face Pull (rope)",              sets:4,reps:"15–20",startKg:"15", e1rm:"50"},
+    {pair:"D1",name:"Lat Pulldown (wide grip)",      sets:4,reps:"10–15",startKg:"55", e1rm:"135"},
+    {pair:"D2",name:"Cable Curl (high cable)",       sets:4,reps:"15–20",startKg:"10e",e1rm:"33e"},
+    {pair:"E1",name:"Bent-Over Rear Delt Fly",       sets:4,reps:"15–20",startKg:"8e", e1rm:"23e"},
+  ]},
+  D3:{ label:"SHOULDERS",   day:"Day 3", color:"#9B59B6", exercises:[
+    {pair:"A1",name:"Seated DB Overhead Press",sets:4,reps:"8–12", startKg:"18e",e1rm:"48e"},
+    {pair:"A2",name:"Reverse Pec Deck",        sets:4,reps:"15–20",startKg:"30", e1rm:"92"},
+    {pair:"B1",name:"Arnold Press",            sets:4,reps:"10–15",startKg:"16e",e1rm:"42e"},
+    {pair:"B2",name:"Bent-Over Rear Delt Fly", sets:4,reps:"15–20",startKg:"8e", e1rm:"23e"},
+    {pair:"C1",name:"DB Lateral Raise",        sets:5,reps:"15–20",startKg:"8e", e1rm:"27e"},
+    {pair:"C2",name:"Cable Lateral Raise",     sets:5,reps:"15–20",startKg:"5e", e1rm:"20e"},
+    {pair:"D1",name:"DB Front Raise",          sets:3,reps:"12–15",startKg:"8e", e1rm:"24e"},
+    {pair:"D2",name:"Face Pull (rope)",        sets:3,reps:"15–20",startKg:"15", e1rm:"50"},
+    {pair:"E1",name:"Barbell Shrug",           sets:4,reps:"12–15",startKg:"80", e1rm:"210"},
+    {pair:"E2",name:"DB Shrug",               sets:4,reps:"12–15",startKg:"30e",e1rm:"83e"},
+  ]},
+  D4:{ label:"ARMS",        day:"Day 4", color:"#05C46B", exercises:[
+    {pair:"A1",name:"Close-Grip Bench Press",    sets:4,reps:"10–15",startKg:"50", e1rm:"135"},
+    {pair:"A2",name:"EZ Bar Curl",               sets:4,reps:"10–15",startKg:"30", e1rm:"83"},
+    {pair:"B1",name:"Skull Crusher (EZ bar)",    sets:4,reps:"12–15",startKg:"25", e1rm:"68"},
+    {pair:"B2",name:"Incline DB Curl",           sets:4,reps:"12–15",startKg:"12e",e1rm:"33e"},
+    {pair:"C1",name:"Single-arm OH DB Extension",sets:4,reps:"12–15",startKg:"14", e1rm:"39"},
+    {pair:"C2",name:"Cable Curl (high cable)",   sets:4,reps:"15–20",startKg:"10e",e1rm:"33e"},
+    {pair:"D1",name:"Wrist Curl",                sets:3,reps:"15–20",startKg:"20", e1rm:"67"},
+    {pair:"D2",name:"Reverse Wrist Curl",        sets:3,reps:"15–20",startKg:"12", e1rm:"37"},
+    {pair:"E1",name:"Reverse Curl",              sets:3,reps:"12–15",startKg:"20", e1rm:"57"},
+    {pair:"E2",name:"Farmer's Carry (30m)",      sets:3,reps:"—",    startKg:"30e",e1rm:"N/A"},
+  ]},
+  D5:{ label:"PUSH/PULL B", day:"Day 5", color:"#F39C12", exercises:[
+    {pair:"A1",name:"Incline Barbell Press", sets:4,reps:"8–12", startKg:"55", e1rm:"129"},
+    {pair:"A2",name:"DB Row (single arm)",   sets:4,reps:"10–15",startKg:"28e",e1rm:"78e"},
+    {pair:"B1",name:"Pec Deck Machine",      sets:4,reps:"15–20",startKg:"45", e1rm:"133"},
+    {pair:"B2",name:"Straight-Arm Pulldown", sets:4,reps:"15–20",startKg:"25", e1rm:"75"},
+    {pair:"C1",name:"Cable Front Raise",     sets:3,reps:"12–15",startKg:"8e", e1rm:"24e"},
+    {pair:"C2",name:"Face Pull (rope)",      sets:3,reps:"15–20",startKg:"15", e1rm:"50"},
+    {pair:"D1",name:"Cable Lateral Raise",   sets:4,reps:"15–20",startKg:"5e", e1rm:"20e"},
+    {pair:"E1",name:"Behind-back Wrist Curl",sets:3,reps:"15–20",startKg:"20", e1rm:"63"},
+    {pair:"E2",name:"Hanging Leg Raise",     sets:3,reps:"12–20",startKg:"BW", e1rm:"N/A"},
+    {pair:"F1",name:"Ab Wheel Rollout",      sets:4,reps:"10–15",startKg:"BW", e1rm:"N/A"},
+    {pair:"F2",name:"Pallof Press",          sets:4,reps:"15–20",startKg:"10", e1rm:"37"},
+  ]},
+};
+const ORDER=["D1","D2","D3","D4","D5"];
+
+function buildBlocks(exs){
+  const m={};
+  exs.forEach((ex,idx)=>{const l=ex.pair[0];if(!m[l])m[l]=[];m[l].push({...ex,idx});});
+  return Object.entries(m).map(([l,e])=>({letter:l,exercises:e,sets:Math.max(...e.map(x=>x.sets))}));
+}
+function e1rm(kg,reps){if(!kg||!reps||isNaN(kg)||isNaN(reps))return null;return +(kg*(1+reps/30)).toFixed(1);}
+function parseTarget(s){if(!s||s==="N/A")return null;const n=parseFloat(s.replace(/e$/,"").replace("BW+","").replace("BW",""));return isNaN(n)?null:n;}
+function workingWt(e1rmStr,repStr){
+  if(!e1rmStr||e1rmStr==="N/A"||repStr==="—")return null;
+  const t=parseTarget(e1rmStr);if(!t)return null;
+  const r=parseInt(repStr.split("–").pop());if(isNaN(r))return null;
+  return Math.round((t/(1+r/30))*2)/2;
+}
+function lk(day,wk,ex,st){return `${day}-w${wk}-e${ex}-s${st}`;}
+function load(k){try{return JSON.parse(localStorage.getItem(k)||"{}");}catch{return{};}}
+function persist(sl,bl){try{localStorage.setItem("il_s",JSON.stringify(sl));localStorage.setItem("il_b",JSON.stringify(bl));}catch{}}
+
+function Card({ex,si,wk,day,logs,onLog,ac}){
+  const[kg,setKg]=useState("");const[reps,setReps]=useState("");
+  const key=lk(day,wk,ex.idx,si);const logged=logs[key];
+  const pre=e1rm(parseFloat(kg),parseInt(reps));
+  const tgt=parseTarget(ex.e1rm);const hit=pre&&tgt&&pre>=tgt;
+  const solo=ex.reps==="—";const wt=workingWt(ex.e1rm,ex.reps);const isBW=ex.e1rm&&ex.e1rm.startsWith("BW");
+  let pb=null;
+  for(let w=1;w<wk;w++){const k=lk(day,w,ex.idx,si);const e=logs[k];if(e){const v=e1rm(e.kg,e.reps);if(!pb||(v&&v>(e1rm(pb.kg,pb.reps)||0)))pb=e;}}
+  return(
+    <div style={{background:logged?`${ac}11`:"#0d0d1a",border:`1px solid ${logged?ac+"44":"#1a1a3a"}`,borderRadius:14,padding:"14px 16px",flex:1,minWidth:0}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:8}}>
+        <div><span style={{fontSize:10,color:ac,letterSpacing:3,fontWeight:800}}>{ex.pair}</span>
+          <div style={{fontSize:15,fontWeight:800,lineHeight:1.2,marginTop:2,color:"#fff"}}>{ex.name}</div></div>
+        {logged&&<div style={{fontSize:11,color:"#05C46B",fontWeight:700,flexShrink:0,marginLeft:8}}>✓ {logged.kg}{solo?"kg":`kg×${logged.reps}`}</div>}
+      </div>
+      <div style={{display:"flex",gap:10,fontSize:11,color:"#666",marginBottom:10,flexWrap:"wrap"}}>
+        <span>{ex.reps} reps</span>
+        <span style={{color:"#F5A623"}}>Start: {ex.startKg}kg</span>
+        {wt&&!isBW&&<span style={{color:"#05C46B"}}>Target: <strong>{wt}kg</strong> × {ex.reps.split("–").pop()}</span>}
+        {isBW&&ex.e1rm!=="N/A"&&<span style={{color:"#05C46B"}}>Target: {ex.e1rm}</span>}
+      </div>
+      {pb&&<div style={{fontSize:11,color:"#3A86FF",background:"#3A86FF11",borderRadius:6,padding:"4px 8px",marginBottom:10}}>
+        Prev W{wk-1}: {pb.kg}kg{pb.reps?`×${pb.reps}`:""}{e1rm(pb.kg,pb.reps)?` · e1RM ${e1rm(pb.kg,pb.reps)}`:""}
+      </div>}
+      <div style={{display:"flex",gap:8,alignItems:"flex-end"}}>
+        <div style={{flex:1}}><div style={{fontSize:9,color:"#555",marginBottom:3,letterSpacing:1}}>KG</div>
+          <input type="number" step="0.5" value={kg} onChange={e=>setKg(e.target.value)}
+            placeholder={String(logged?.kg??ex.startKg.replace("e","").replace("BW",""))}
+            style={{width:"100%",background:"#1a1a2e",border:`1px solid ${hit?"#F5A623":"#2a2a4a"}`,borderRadius:8,padding:"10px",color:"#fff",fontSize:18,fontWeight:800,outline:"none",textAlign:"center"}}/></div>
+        {!solo&&<div style={{flex:1}}><div style={{fontSize:9,color:"#555",marginBottom:3,letterSpacing:1}}>REPS</div>
+          <input type="number" value={reps} onChange={e=>setReps(e.target.value)}
+            placeholder={String(logged?.reps??"")}
+            style={{width:"100%",background:"#1a1a2e",border:`1px solid ${hit?"#F5A623":"#2a2a4a"}`,borderRadius:8,padding:"10px",color:"#fff",fontSize:18,fontWeight:800,outline:"none",textAlign:"center"}}/></div>}
+        <button onClick={()=>{if(!kg)return;onLog(ex.idx,si,parseFloat(kg),solo?null:parseInt(reps));setKg("");setReps("");}}
+          style={{background:hit?"#F5A623":ac,border:"none",borderRadius:8,padding:"10px 14px",color:hit?"#000":"#fff",fontSize:14,fontWeight:900,cursor:"pointer",flexShrink:0,alignSelf:"flex-end"}}>
+          {hit?"🎯":"LOG"}</button>
+      </div>
+      {pre&&!solo&&<div style={{fontSize:11,marginTop:6,fontWeight:700,color:hit?"#F5A623":"#3A86FF"}}>
+        {hit?"🎯 TOP 10% · ":""}e1RM: {pre}kg{tgt?` / ${tgt}kg`:""}</div>}
+    </div>
+  );
+}
+
+function BDRow({day,wk,bodyLog,onLog}){
+  const entry=bodyLog[`w${wk}-${day}`];
+  const[kg,setKg]=useState(entry?.kg??"");const[bf,setBf]=useState(entry?.bf??"");
+  useEffect(()=>{setKg(entry?.kg??"");setBf(entry?.bf??"");},[wk,day,entry?.kg,entry?.bf]);
+  return(
+    <div style={{background:"#0d0d1a",border:"1px solid #1a1a3a",borderRadius:12,padding:"12px 14px",marginBottom:8}}>
+      <div style={{fontSize:12,fontWeight:700,color:"#E94560",letterSpacing:2,marginBottom:8,textTransform:"uppercase"}}>{day}</div>
+      <div style={{display:"flex",gap:8,alignItems:"flex-end"}}>
+        <div style={{flex:1}}><div style={{fontSize:9,color:"#555",marginBottom:3}}>KG</div>
+          <input type="number" step="0.1" value={kg} onChange={e=>setKg(e.target.value)}
+            style={{width:"100%",background:"#1a1a2e",border:"1px solid #2a2a4a",borderRadius:8,padding:"9px 10px",color:"#fff",fontSize:16,fontWeight:700,outline:"none",textAlign:"center"}}/></div>
+        <div style={{flex:1}}><div style={{fontSize:9,color:"#555",marginBottom:3}}>BF%</div>
+          <input type="number" step="0.1" value={bf} onChange={e=>setBf(e.target.value)}
+            style={{width:"100%",background:"#1a1a2e",border:"1px solid #2a2a4a",borderRadius:8,padding:"9px 10px",color:"#fff",fontSize:16,fontWeight:700,outline:"none",textAlign:"center"}}/></div>
+        <button onClick={()=>{if(kg&&bf)onLog(wk,day,kg,bf);}}
+          style={{background:"#E94560",border:"none",borderRadius:8,padding:"9px 13px",color:"#fff",fontSize:12,fontWeight:900,cursor:"pointer",flexShrink:0}}>SAVE</button>
+      </div>
+      {entry&&<div style={{fontSize:11,color:"#05C46B",marginTop:6}}>✓ {entry.kg}kg · {entry.bf}% BF</div>}
+    </div>
+  );
+}
+
+function App(){
+  const[view,setView]=useState("home");
+  const[activeDay,setActiveDay]=useState(null);
+  const[wk,setWk]=useState(1);
+  const[logs,setLogs]=useState(()=>load("il_s"));
+  const[body,setBody]=useState(()=>load("il_b"));
+  const[toast,setToast]=useState(null);
+  const[bi,setBi]=useState(0);
+  const[si,setSi]=useState(0);
+
+  const toast2=(msg,type)=>{setToast({msg,type});setTimeout(()=>setToast(null),3000);};
+
+  const handleLog=useCallback((exIdx,setIdx,kg,reps)=>{
+    const key=lk(activeDay,wk,exIdx,setIdx);
+    const nl={...logs,[key]:{kg,reps,ts:Date.now()}};
+    setLogs(nl);persist(nl,body);
+    const ex=SESSIONS[activeDay].exercises[exIdx];
+    const ev=e1rm(kg,reps);const tgt=parseTarget(ex.e1rm);
+    if(ev&&tgt&&ev>=tgt){toast2(`🎯 TOP 10% — ${ex.name}! e1RM: ${ev}kg`,"gold");return;}
+    if(wk>1){const pk=lk(activeDay,wk-1,exIdx,setIdx);const pv=logs[pk];
+      if(pv){const pe=e1rm(pv.kg,pv.reps);if(pe&&ev&&ev<=pe){toast2(`⚠️ PLATEAU — ${ex.name}`,"warn");return;}}}
+    toast2(ev?`✓ Logged · e1RM ${ev}kg`:"✓ Logged","success");
+  },[activeDay,wk,logs,body]);
+
+  const handleBody=(w,d,kg,bf)=>{
+    const nb={...body,[`w${w}-${d}`]:{kg:parseFloat(kg),bf:parseFloat(bf)}};
+    setBody(nb);persist(logs,nb);toast2("✓ Body stats saved","success");
+  };
+
+  const avgBody=(w)=>{
+    const days=["mon","tue","wed","thu","fri","sat","sun"];
+    const e=days.map(d=>body[`w${w}-${d}`]).filter(Boolean);
+    if(e.length<7)return null;
+    const ak=e.reduce((a,b)=>a+b.kg,0)/7;const ab=e.reduce((a,b)=>a+b.bf,0)/7;
+    return{kg:+ak.toFixed(1),bf:+ab.toFixed(1),lean:+(ak*(1-ab/100)).toFixed(1)};
+  };
+
+  const blocks=activeDay?buildBlocks(SESSIONS[activeDay].exercises):[];
+  const cb=blocks[bi];
+  const ac=activeDay?SESSIONS[activeDay].color:"#E94560";
+  const tot=activeDay?blocks.reduce((a,b)=>a+b.sets*b.exercises.length,0):0;
+  const done=activeDay?blocks.reduce((a,blk)=>a+blk.exercises.reduce((b,ex)=>
+    b+Array.from({length:blk.sets},(_,s)=>logs[lk(activeDay,wk,ex.idx,s)]).filter(Boolean).length,0),0):0;
+  const pct=tot?Math.round((done/tot)*100):0;
+
+  return(
+    <div style={{background:"#0a0a14",minHeight:"100dvh",fontFamily:"'Barlow Condensed',sans-serif",color:"#fff",overflowX:"hidden",
+      paddingTop:"env(safe-area-inset-top)",paddingBottom:"env(safe-area-inset-bottom)"}}>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;700;800;900&display=swap');
+        *{box-sizing:border-box;margin:0;padding:0}
+        input[type=number]{-moz-appearance:textfield}
+        input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none}
+        .tap{transition:transform .1s,opacity .1s;cursor:pointer;-webkit-tap-highlight-color:transparent}
+        .tap:active{transform:scale(.95);opacity:.8}
+        @keyframes su{from{transform:translateY(14px);opacity:0}to{transform:translateY(0);opacity:1}}
+        @keyframes fi{from{opacity:0}to{opacity:1}}
+        .sl{animation:su .3s ease}.fd{animation:fi .3s ease}
+        ::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:#0a0a14}::-webkit-scrollbar-thumb{background:#E94560;border-radius:2px}
+      `}</style>
+
+      {toast&&<div className="sl" style={{position:"fixed",top:16,left:"50%",transform:"translateX(-50%)",zIndex:9999,
+        padding:"11px 20px",borderRadius:10,fontSize:14,fontWeight:700,maxWidth:"92vw",textAlign:"center",
+        background:toast.type==="gold"?"#F5A623":toast.type==="warn"?"#E94560":toast.type==="success"?"#05C46B":"#3A86FF",
+        color:toast.type==="gold"?"#000":"#fff",boxShadow:"0 4px 24px rgba(0,0,0,.6)"}}>
+        {toast.msg}</div>}
+
+      <div style={{background:"#0d0d1a",borderBottom:"1px solid #1a1a3a",padding:"12px 16px",display:"flex",alignItems:"center",justifyContent:"space-between",position:"sticky",top:0,zIndex:100}}>
+        <div><div style={{fontSize:20,fontWeight:900,letterSpacing:3,color:"#E94560"}}>IRON LOG</div>
+          <div style={{fontSize:10,color:"#444",letterSpacing:3}}>HYPERTROPHY TRACKER</div></div>
+        <div style={{display:"flex",gap:6}}>
+          {["home","history","body"].map(v=>(
+            <button key={v} className="tap" onClick={()=>setView(v)} style={{background:view===v?"#E94560":"#1a1a2e",border:"none",borderRadius:8,padding:"6px 12px",color:view===v?"#fff":"#555",fontSize:11,fontWeight:700,letterSpacing:1,textTransform:"uppercase"}}>{v}</button>
+          ))}
+        </div>
+      </div>
+
+      {view==="home"&&<div style={{padding:"20px 16px"}} className="fd">
+        <div style={{marginBottom:20}}>
+          <div style={{fontSize:11,color:"#444",letterSpacing:3,marginBottom:8}}>WEEK</div>
+          <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+            {[1,2,3,4,5,6,7,8].map(w=>(
+              <button key={w} className="tap" onClick={()=>setWk(w)} style={{background:wk===w?"#E94560":"#1a1a2e",border:wk===w?"none":"1px solid #2a2a4a",borderRadius:8,padding:"8px 14px",color:wk===w?"#fff":"#666",fontSize:14,fontWeight:700}}>W{w}</button>
+            ))}
+          </div>
+        </div>
+        <div style={{fontSize:11,color:"#444",letterSpacing:3,marginBottom:10}}>SESSION</div>
+        <div style={{display:"flex",flexDirection:"column",gap:10}}>
+          {ORDER.map(day=>{
+            const s=SESSIONS[day];const blks=buildBlocks(s.exercises);
+            const t=blks.reduce((a,b)=>a+b.sets*b.exercises.length,0);
+            const d=blks.reduce((a,blk)=>a+blk.exercises.reduce((b,ex)=>
+              b+Array.from({length:blk.sets},(_,si)=>logs[lk(day,wk,ex.idx,si)]).filter(Boolean).length,0),0);
+            const p=t?Math.round((d/t)*100):0;
+            return(
+              <button key={day} className="tap" onClick={()=>{setActiveDay(day);setBi(0);setSi(0);setView("session");}}
+                style={{background:"#0d0d1a",border:`1px solid ${s.color}22`,borderLeft:`4px solid ${s.color}`,borderRadius:12,padding:"14px 16px",textAlign:"left",width:"100%"}}>
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+                  <div>
+                    <div style={{fontSize:11,color:s.color,letterSpacing:3,fontWeight:700}}>{s.day}</div>
+                    <div style={{fontSize:20,fontWeight:900,color:"#fff"}}>{s.label}</div>
+                    <div style={{fontSize:11,color:"#444",marginTop:2}}>{blks.length} supersets · {s.exercises.length} exercises</div>
+                  </div>
+                  <div style={{textAlign:"right"}}>
+                    <div style={{fontSize:26,fontWeight:900,color:p===100?"#05C46B":s.color}}>{p}%</div>
+                    <div style={{fontSize:10,color:"#444"}}>W{wk}</div>
+                  </div>
+                </div>
+                <div style={{marginTop:10,height:3,background:"#1a1a2e",borderRadius:2}}>
+                  <div style={{height:"100%",width:`${p}%`,background:p===100?"#05C46B":s.color,borderRadius:2,transition:"width .4s"}}/>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>}
+
+      {view==="session"&&activeDay&&cb&&<div style={{padding:"14px 14px 24px"}} className="fd">
+        <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:14}}>
+          <button className="tap" onClick={()=>setView("home")} style={{background:"#1a1a2e",border:"none",borderRadius:8,padding:"7px 13px",color:"#777",fontSize:13}}>←</button>
+          <div style={{flex:1}}>
+            <div style={{fontSize:11,color:ac,letterSpacing:3,fontWeight:700}}>{SESSIONS[activeDay].day} · W{wk}</div>
+            <div style={{fontSize:18,fontWeight:900}}>{SESSIONS[activeDay].label}</div>
+          </div>
+          <div style={{fontSize:22,fontWeight:900,color:pct===100?"#05C46B":ac}}>{pct}%</div>
+        </div>
+        <div style={{height:3,background:"#1a1a2e",borderRadius:2,marginBottom:16}}>
+          <div style={{height:"100%",width:`${pct}%`,background:pct===100?"#05C46B":ac,borderRadius:2,transition:"width .3s"}}/>
+        </div>
+        <div style={{display:"flex",gap:6,overflowX:"auto",paddingBottom:6,marginBottom:14}}>
+          {blocks.map((blk,idx)=>{
+            const al=blk.exercises.every(ex=>Array.from({length:blk.sets},(_,s)=>logs[lk(activeDay,wk,ex.idx,s)]).every(Boolean));
+            return<button key={idx} className="tap" onClick={()=>{setBi(idx);setSi(0);}}
+              style={{flexShrink:0,background:bi===idx?ac:"#1a1a2e",border:al&&bi!==idx?`1px solid ${ac}66`:"1px solid #2a2a4a",borderRadius:8,padding:"6px 14px",color:bi===idx?"#fff":al?ac:"#555",fontSize:13,fontWeight:700,letterSpacing:1}}>
+              {blk.letter}{al?" ✓":""}</button>;
+          })}
+        </div>
+        <div style={{display:"flex",gap:6,marginBottom:14}}>
+          {Array.from({length:cb.sets},(_,s)=>{
+            const al=cb.exercises.every(ex=>logs[lk(activeDay,wk,ex.idx,s)]);
+            return<button key={s} className="tap" onClick={()=>setSi(s)}
+              style={{flex:1,background:si===s?ac:al?`${ac}22`:"#1a1a2e",border:al&&si!==s?`1px solid ${ac}55`:si===s?"none":"1px solid #2a2a4a",borderRadius:8,padding:"8px 0",color:si===s?"#fff":al?ac:"#555",fontSize:13,fontWeight:700}}>
+              {al&&si!==s?"✓":`Set ${s+1}`}</button>;
+          })}
+        </div>
+        <div style={{fontSize:13,color:"#555",letterSpacing:3,marginBottom:12,fontWeight:700}}>
+          SUPERSET <span style={{color:ac}}>{cb.letter}</span> · SET {si+1} OF {cb.sets}
+        </div>
+        <div style={{display:"flex",flexDirection:cb.exercises.length>1?"row":"column",gap:10,marginBottom:16}}>
+          {cb.exercises.map(ex=><Card key={ex.idx} ex={ex} si={si} wk={wk} day={activeDay} logs={logs} onLog={handleLog} ac={ac}/>)}
+        </div>
+        <div style={{display:"flex",gap:10}}>
+          {(si>0||bi>0)&&<button className="tap" onClick={()=>{if(si>0)setSi(s=>s-1);else{setBi(b=>b-1);setSi(blocks[bi-1].sets-1);}}}
+            style={{flex:1,background:"#1a1a2e",border:"1px solid #2a2a4a",borderRadius:10,padding:14,color:"#777",fontSize:14,fontWeight:700}}>← Prev</button>}
+          {(()=>{
+            const ls=si===cb.sets-1;const lb=bi===blocks.length-1;
+            if(!ls)return<button className="tap" onClick={()=>setSi(s=>s+1)} style={{flex:1,background:ac,border:"none",borderRadius:10,padding:14,color:"#fff",fontSize:14,fontWeight:700}}>Set {si+2} →</button>;
+            if(!lb)return<button className="tap" onClick={()=>{setBi(b=>b+1);setSi(0);}} style={{flex:1,background:ac,border:"none",borderRadius:10,padding:14,color:"#fff",fontSize:14,fontWeight:700}}>Next: {blocks[bi+1].letter} →</button>;
+            return<button className="tap" onClick={()=>setView("home")} style={{flex:1,background:"#05C46B",border:"none",borderRadius:10,padding:14,color:"#fff",fontSize:16,fontWeight:900}}>✓ SESSION DONE</button>;
+          })()}
+        </div>
+      </div>}
+
+      {view==="history"&&<div style={{padding:"16px"}} className="fd">
+        <div style={{fontSize:22,fontWeight:900,letterSpacing:2,marginBottom:20,color:"#E94560"}}>HISTORY</div>
+        {ORDER.map(day=>{
+          const s=SESSIONS[day];
+          return<div key={day} style={{marginBottom:24}}>
+            <div style={{fontSize:13,color:s.color,letterSpacing:3,fontWeight:700,marginBottom:10}}>{s.day} — {s.label}</div>
+            {s.exercises.map((ex,i)=>{
+              const wks=[];
+              for(let w=1;w<=8;w++){const sets=Array.from({length:ex.sets},(_,s2)=>logs[lk(day,w,i,s2)]).filter(Boolean);if(sets.length)wks.push({w,sets});}
+              if(!wks.length)return null;
+              const best=Math.max(...wks.flatMap(x=>x.sets.map(t=>e1rm(t.kg,t.reps)||0)));
+              return<div key={i} style={{background:"#0d0d1a",border:"1px solid #1a1a3a",borderRadius:10,padding:"12px 14px",marginBottom:8}}>
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
+                  <div style={{fontSize:15,fontWeight:700}}>{ex.name}</div>
+                  <div style={{fontSize:12,color:"#3A86FF",fontWeight:700}}>Best e1RM: {best.toFixed(1)}kg</div>
+                </div>
+                <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+                  {wks.map(({w,sets})=>{
+                    const me=Math.max(...sets.map(t=>e1rm(t.kg,t.reps)||0));
+                    const b=sets.find(t=>e1rm(t.kg,t.reps)===me);
+                    return<div key={w} style={{background:"#1a1a2e",borderRadius:6,padding:"4px 10px",fontSize:12,color:"#888"}}>
+                      <span style={{color:s.color,fontWeight:700}}>W{w}</span> {b?`${b.kg}×${b.reps}`:"—"}</div>;
+                  })}
+                </div>
+              </div>;
+            }).filter(Boolean)}
+          </div>;
+        })}
+      </div>}
+
+      {view==="body"&&<div style={{padding:"16px"}} className="fd">
+        <div style={{fontSize:22,fontWeight:900,letterSpacing:2,marginBottom:4,color:"#E94560"}}>BODY STATS</div>
+        <div style={{fontSize:12,color:"#444",marginBottom:16}}>Weekly average requires all 7 days logged</div>
+        <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:20}}>
+          {[1,2,3,4,5,6,7,8].map(w=>(
+            <button key={w} className="tap" onClick={()=>setWk(w)} style={{background:wk===w?"#E94560":"#1a1a2e",border:wk===w?"none":"1px solid #2a2a4a",borderRadius:8,padding:"8px 14px",color:wk===w?"#fff":"#666",fontSize:13,fontWeight:700}}>W{w}</button>
+          ))}
+        </div>
+        {["mon","tue","wed","thu","fri","sat","sun"].map(d=><BDRow key={d} day={d} wk={wk} bodyLog={body} onLog={handleBody}/>)}
+        {(()=>{const a=avgBody(wk);return a?(
+          <div style={{background:"#05C46B15",border:"1px solid #05C46B44",borderRadius:12,padding:"16px 18px",marginTop:8}}>
+            <div style={{fontSize:12,color:"#05C46B",letterSpacing:2,fontWeight:700,marginBottom:12}}>WEEK {wk} AVERAGE</div>
+            <div style={{display:"flex",gap:20}}>
+              <div><div style={{fontSize:10,color:"#555"}}>WEIGHT</div><div style={{fontSize:24,fontWeight:900}}>{a.kg}<span style={{fontSize:12,color:"#666"}}>kg</span></div></div>
+              <div><div style={{fontSize:10,color:"#555"}}>BODY FAT</div><div style={{fontSize:24,fontWeight:900}}>{a.bf}<span style={{fontSize:12,color:"#666"}}>%</span></div></div>
+              <div><div style={{fontSize:10,color:"#555"}}>LEAN MASS</div><div style={{fontSize:24,fontWeight:900,color:"#05C46B"}}>{a.lean}<span style={{fontSize:12,color:"#666"}}>kg</span></div></div>
+            </div>
+          </div>
+        ):(
+          <div style={{background:"#1a1a2e",borderRadius:12,padding:16,textAlign:"center",color:"#444",fontSize:13,marginTop:8}}>Log all 7 days to see weekly average</div>
+        );})()}
+      </div>}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
